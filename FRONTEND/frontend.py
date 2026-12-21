@@ -867,7 +867,7 @@ def render_on_page_feature_selector() -> None:
             "👤 Single Customer",
             key="feat_btn_single",
             type="primary" if st.session_state.active_page == "Single Customer" else "secondary",
-            use_container_width=True,
+            width="stretch",
             on_click=navigate_to,
             args=("Single Customer",),
         )
@@ -876,7 +876,7 @@ def render_on_page_feature_selector() -> None:
             "📂 Batch Predictor",
             key="feat_btn_batch",
             type="primary" if st.session_state.active_page == "Batch Predictor" else "secondary",
-            use_container_width=True,
+            width="stretch",
             on_click=navigate_to,
             args=("Batch Predictor",),
         )
@@ -885,7 +885,7 @@ def render_on_page_feature_selector() -> None:
             "⚖️ Model Comparison",
             key="feat_btn_compare",
             type="primary" if st.session_state.active_page == "Model Comparison" else "secondary",
-            use_container_width=True,
+            width="stretch",
             on_click=navigate_to,
             args=("Model Comparison",),
         )
@@ -894,7 +894,7 @@ def render_on_page_feature_selector() -> None:
             "🩺 Health Check",
             key="feat_btn_health",
             type="primary" if st.session_state.active_page == "Health Check" else "secondary",
-            use_container_width=True,
+            width="stretch",
             on_click=navigate_to,
             args=("Health Check",),
         )
@@ -912,7 +912,7 @@ if page == "Home":
             "🌙 Dark",
             key="top_right_dark",
             type="primary" if is_dark else "secondary",
-            use_container_width=True,
+            width="stretch",
             on_click=set_theme_mode,
             args=("Dark",),
         )
@@ -921,7 +921,7 @@ if page == "Home":
             "☀️ Light",
             key="top_right_light",
             type="primary" if not is_dark else "secondary",
-            use_container_width=True,
+            width="stretch",
             on_click=set_theme_mode,
             args=("Light",),
         )
@@ -1048,7 +1048,7 @@ elif page == "Single Customer":
             device_protection = st.selectbox("Device Protection", ["No", "Yes", "No internet service"])
             streaming_movies = st.selectbox("Streaming Movies", ["No", "Yes", "No internet service"])
 
-        submitted = st.form_submit_button("Predict Customer Churn & CLV", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("Predict Customer Churn & CLV", type="primary", width="stretch")
 
     if submitted:
         payload = {
@@ -1202,7 +1202,7 @@ elif page == "Single Customer":
                     },
                 )
             )
-            st.plotly_chart(style_plotly(gauge, height=300, title="Churn Probability vs. Threshold"), use_container_width=True)
+            st.plotly_chart(style_plotly(gauge, height=300, title="Churn Probability vs. Threshold"), width="stretch")
 
         with v_right:
             econ_df = pd.DataFrame(
@@ -1219,7 +1219,7 @@ elif page == "Single Customer":
                 text_auto=".2f",
             )
             bar_econ.update_layout(showlegend=False, xaxis_title="")
-            st.plotly_chart(style_plotly(bar_econ, height=300, title="CLV & Retention ROI Economics ($)"), use_container_width=True)
+            st.plotly_chart(style_plotly(bar_econ, height=300, title="CLV & Retention ROI Economics ($)"), width="stretch")
 
 
 # ---------------- 3. BATCH PREDICTOR PAGE ----------------
@@ -1238,7 +1238,7 @@ elif page == "Batch Predictor":
         with m_col:
             batch_model_tier = st.selectbox("Select Model", options=["advanced", "baseline"], index=0)
 
-        submit_batch = st.form_submit_button("Run Batch Prediction", type="primary", use_container_width=True)
+        submit_batch = st.form_submit_button("Run Batch Prediction", type="primary", width="stretch")
 
     if submit_batch:
         if uploaded_file is None:
@@ -1276,7 +1276,7 @@ elif page == "Batch Predictor":
                     file_name=f"batch_prediction_{used_model}.pdf",
                     mime="application/pdf",
                     type="primary",
-                    use_container_width=True,
+                    width="stretch",
                 )
             else:
                 st.warning("Install `reportlab` (`pip install reportlab`) to enable PDF export.")
@@ -1308,7 +1308,7 @@ elif page == "Batch Predictor":
                     text_auto=True,
                 )
                 fig_count.update_layout(showlegend=False, xaxis_title="")
-                st.plotly_chart(style_plotly(fig_count, height=320, title="Customers by Segment Quadrant"), use_container_width=True)
+                st.plotly_chart(style_plotly(fig_count, height=320, title="Customers by Segment Quadrant"), width="stretch")
 
             with ch_right:
                 fig_benefit = px.bar(
@@ -1319,7 +1319,7 @@ elif page == "Batch Predictor":
                     text_auto=".2f",
                 )
                 fig_benefit.update_layout(showlegend=False, xaxis_title="")
-                st.plotly_chart(style_plotly(fig_benefit, height=320, title="Expected Net Benefit by Quadrant ($)"), use_container_width=True)
+                st.plotly_chart(style_plotly(fig_benefit, height=320, title="Expected Net Benefit by Quadrant ($)"), width="stretch")
 
             st.markdown("##### Quadrant Breakdown Summary")
             st.table(q_df)
@@ -1451,7 +1451,7 @@ elif page == "Model Comparison":
                 fig_bar.update_layout(xaxis_title="")
                 st.plotly_chart(
                     style_plotly(fig_bar, height=340, title="BASELINE VS ADVANCED NUMERIC PARAMETERS"),
-                    use_container_width=True,
+                    width="stretch",
                 )
         else:
             st.info("No `baseline` or `advanced` model entries found in `/model-comparison`.")
