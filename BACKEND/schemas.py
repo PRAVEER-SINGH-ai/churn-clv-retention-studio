@@ -195,7 +195,7 @@ class ValueAssessment(BaseModel):
     monthly_revenue: NonNegativeCurrency
     monthly_contribution: NonNegativeCurrency
     clv_horizon_months: PositiveInt
-    estimated_clv: NonNegativeCurrency
+    estimated_clv: CurrencyAmount
     value_tier: ValueTierType
 
 
