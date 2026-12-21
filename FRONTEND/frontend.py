@@ -42,12 +42,16 @@ def set_theme_mode(mode: str) -> None:
 
 
 def render_3d_interactive_background(is_dark: bool) -> None:
-    """Renders an interactive 3D particle & grid canvas that responds to mouse and touch."""
-    bg_start = "#060a14" if is_dark else "#eef4ff"
-    bg_end = "#0c1324" if is_dark else "#f8fafc"
-    node_color = "rgba(56, 189, 248, 0.75)" if is_dark else "rgba(2, 132, 199, 0.55)"
-    accent_color = "rgba(192, 132, 252, 0.85)" if is_dark else "rgba(124, 58, 237, 0.65)"
-    line_color = "rgba(125, 211, 252, 0.14)" if is_dark else "rgba(30, 64, 175, 0.10)"
+    """Renders an animated cyber-grid, code rain, and connected 3D nodes."""
+    bg_start = "#010805" if is_dark else "#edf5f2"
+    bg_end = "#03120b" if is_dark else "#f8faf8"
+    grid_color = "rgba(34, 197, 94, 0.16)" if is_dark else "rgba(22, 111, 95, 0.10)"
+    code_color = "rgba(34, 197, 94, 0.54)" if is_dark else "rgba(22, 111, 95, 0.20)"
+    node_color = "rgba(34, 211, 110, 0.72)" if is_dark else "rgba(22, 163, 74, 0.52)"
+    accent_color = "rgba(34, 239, 123, 0.92)" if is_dark else "rgba(22, 163, 74, 0.64)"
+    line_color = "rgba(34, 197, 94, 0.28)" if is_dark else "rgba(22, 111, 95, 0.15)"
+    mesh_blue = "rgba(56, 189, 248, 0.38)" if is_dark else "rgba(2, 132, 199, 0.28)"
+    vertex_blue = "rgba(56, 189, 248, 0.96)" if is_dark else "rgba(2, 132, 199, 0.90)"
 
     html_code = f"""
     <div id="bg-3d-wrap" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;overflow:hidden;background:linear-gradient(160deg,{bg_start} 0%,{bg_end} 100%);">
@@ -79,6 +83,22 @@ def render_3d_interactive_background(is_dark: bool) -> None:
       const NUM_POINTS = 84;
       const FOV = 420;
       const points = [];
+      const cubeVertices = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
+      ];
+      const cubeEdges = [
+        [0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4],
+        [0, 4], [1, 5], [2, 6], [3, 7], [0, 2], [4, 6], [1, 3], [5, 7]
+      ];
+      const polyhedra = Array.from({{ length: 12 }}, (_, i) => ({{
+        x: Math.random(),
+        y: Math.random(),
+        size: 28 + Math.random() * 54,
+        phase: Math.random() * Math.PI * 2,
+        blue: i % 4 === 0
+      }}));
+      let matrixColumns = [];
 
       for (let i = 0; i < NUM_POINTS; i++) {{
         points.push({{
@@ -96,7 +116,15 @@ def render_3d_interactive_background(is_dark: bool) -> None:
       function onResize() {{
         width = canvas.width = parentWin.innerWidth;
         height = canvas.height = parentWin.innerHeight;
+        matrixColumns = Array.from({{ length: Math.ceil(width / 42) }}, () => ({{
+          x: Math.random() * width,
+          speed: 0.6 + Math.random() * 0.4,
+          offset: Math.random() * height,
+          length: 8 + Math.floor(Math.random() * 18)
+        }}));
       }}
+
+      onResize();
 
       function onMove(e) {{
         pointer.x = e.clientX;
@@ -142,8 +170,74 @@ def render_3d_interactive_background(is_dark: bool) -> None:
       }}
 
       let angleY = 0;
-      function draw() {{
+      function draw(time = 0) {{
         ctx.clearRect(0, 0, width, height);
+        const horizon = height * 0.48;
+        ctx.strokeStyle = "{grid_color}";
+        ctx.lineWidth = 1;
+        for (let i = -10; i <= 10; i++) {{
+          ctx.beginPath();
+          ctx.moveTo(width * 0.5, horizon);
+          ctx.lineTo(width * 0.5 + i * width * 0.11, height);
+          ctx.stroke();
+        }}
+        for (let i = 1; i <= 18; i++) {{
+          const progress = i / 18;
+          const y = horizon + Math.pow(progress, 1.75) * (height - horizon);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        }}
+
+        const glyphs = "01ABCDEF{{}}[]<>/\\\\*#$%";
+        ctx.font = "14px monospace";
+        for (const column of matrixColumns) {{
+          const streamHeight = column.length * 20;
+          const startY = ((column.offset + time * column.speed * 0.1) % (height + streamHeight)) - streamHeight;
+          for (let i = 0; i < column.length; i++) {{
+            const y = startY + i * 20;
+            if (y < 0 || y > height) continue;
+            ctx.globalAlpha = i === column.length - 1 ? 0.88 : 0.30 + (i / column.length) * 0.30;
+            ctx.fillStyle = i === column.length - 1 ? "{accent_color}" : "{code_color}";
+            const glyph = glyphs[Math.floor((column.offset / 20 + i + Math.floor(time / 180)) % glyphs.length)];
+            ctx.fillText(glyph, column.x, y);
+          }}
+        }}
+        ctx.globalAlpha = 1;
+
+        for (const shape of polyhedra) {{
+          const rotation = time * 0.00022 + shape.phase;
+          const verts = cubeVertices.map(([x, y, z]) => {{
+            const rotatedX = x * Math.cos(rotation) - z * Math.sin(rotation);
+            const rotatedZ = x * Math.sin(rotation) + z * Math.cos(rotation);
+            const rotatedY = y * Math.cos(rotation * 0.72) - rotatedZ * Math.sin(rotation * 0.72);
+            const depth = y * Math.sin(rotation * 0.72) + rotatedZ * Math.cos(rotation * 0.72);
+            const scale = shape.size / (1.7 + depth * 0.16);
+            return {{
+              x: shape.x * width + rotatedX * scale,
+              y: shape.y * height + rotatedY * scale,
+              depth
+            }};
+          }});
+          ctx.strokeStyle = shape.blue ? "{mesh_blue}" : "{line_color}";
+          ctx.lineWidth = 1.5;
+          for (const [from, to] of cubeEdges) {{
+            ctx.globalAlpha = 0.30 + Math.max(verts[from].depth, verts[to].depth) * 0.16;
+            ctx.beginPath();
+            ctx.moveTo(verts[from].x, verts[from].y);
+            ctx.lineTo(verts[to].x, verts[to].y);
+            ctx.stroke();
+          }}
+          for (const vertex of verts) {{
+            ctx.globalAlpha = 0.75;
+            ctx.fillStyle = "{vertex_blue}";
+            ctx.beginPath();
+            ctx.arc(vertex.x, vertex.y, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }}
+        }}
+
         const tiltX = ((pointer.y - height * 0.5) / Math.max(height, 1)) * 0.35;
         const driftY = ((pointer.x - width * 0.5) / Math.max(width, 1)) * 0.35;
         angleY += 0.0022;
@@ -212,7 +306,7 @@ def render_3d_interactive_background(is_dark: bool) -> None:
           ctx.globalAlpha = Math.min(1, Math.max(0.25, pt.scale * 0.85));
           ctx.fillStyle = pt.alt ? "{accent_color}" : "{node_color}";
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, Math.max(1.2, pt.r * pt.scale), 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, Math.min(1.8, Math.max(0.9, pt.r * pt.scale * 0.34)), 0, Math.PI * 2);
           ctx.fill();
         }}
 
@@ -239,14 +333,7 @@ def render_3d_interactive_background(is_dark: bool) -> None:
 
 
 def render_home_moving_logo(is_dark: bool) -> None:
-    """Renders a continuous moving 3D shield & retention-arrow logo centered at the top of Home."""
-    glow_bg = (
-        "radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.24), rgba(124, 58, 237, 0.16) 58%, rgba(7, 11, 20, 0.92) 85%)"
-        if is_dark
-        else "radial-gradient(circle at 50% 45%, rgba(2, 132, 199, 0.18), rgba(124, 58, 237, 0.12) 58%, rgba(241, 245, 249, 0.95) 85%)"
-    )
-    border_col = "rgba(125, 211, 252, 0.28)" if is_dark else "rgba(15, 23, 42, 0.14)"
-
+    """Renders a 3D shield that crosses the Home header and briefly pauses at center."""
     widget_html = f"""
     <style>
       html, body {{
@@ -256,32 +343,31 @@ def render_home_moving_logo(is_dark: bool) -> None:
         background: transparent !important;
       }}
     </style>
-    <div style="width:100%;display:flex;justify-content:center;align-items:center;margin:0;padding:0;overflow:hidden;">
-      <div style="
-        position:relative;
-        width:232px;
-        height:232px;
-        border-radius:36px;
-        background:{glow_bg};
-        border:1px solid {border_col};
-        box-shadow:0 16px 38px rgba(0, 0, 0, 0.30);
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        overflow:hidden;
-      ">
-        <canvas id="logo-3d-emblem" width="224" height="224" style="display:block;width:224px;height:224px;"></canvas>
-      </div>
+    <div style="width:100%;height:188px;margin:0;padding:0;overflow:hidden;">
+      <canvas id="logo-3d-emblem" style="display:block;width:100%;height:188px;"></canvas>
     </div>
     <script>
     (function() {{
       const canvas = document.getElementById("logo-3d-emblem");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      const w = canvas.width;
-      const h = canvas.height;
-      const cx = w / 2;
-      const cy = h / 2 + 3;
+      const h = 188;
+      let w = 0;
+      let cx = 0;
+      const cy = 78;
+      let pixelRatio = 1;
+
+      function resize() {{
+        const bounds = canvas.getBoundingClientRect();
+        w = bounds.width || window.innerWidth;
+        pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(w * pixelRatio);
+        canvas.height = Math.floor(h * pixelRatio);
+        ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      }}
+
+      window.addEventListener("resize", resize);
+      resize();
 
       function shieldPath(scaleX, scaleY, offsetY) {{
         ctx.beginPath();
@@ -295,17 +381,48 @@ def render_home_moving_logo(is_dark: bool) -> None:
       }}
 
       let t = 0;
-      function frame() {{
+      function frame(timestamp) {{
         t += 0.025;
         ctx.clearRect(0, 0, w, h);
 
-        const floatY = Math.sin(t * 1.4) * 4.5;
-        const rotScaleX = Math.cos(t * 0.9) * 0.14 + 0.92;
+        const travelDuration = 6200;
+        const centerPause = 360;
+        const cycleTime = timestamp % (travelDuration + centerPause);
+        let progress;
+        let centerOscillation = 0;
+        if (cycleTime < travelDuration / 2) {{
+          progress = cycleTime / travelDuration;
+        }} else if (cycleTime < travelDuration / 2 + centerPause) {{
+          progress = 0.5;
+          centerOscillation = Math.sin(
+            ((cycleTime - travelDuration / 2) / centerPause) * Math.PI * 2
+          );
+        }} else {{
+          progress = (cycleTime - centerPause) / travelDuration;
+        }}
+        cx = -116 + progress * (w + 232);
+
+        const centerEnvelope = Math.exp(-Math.pow((progress - 0.5) / 0.14, 2));
+        const depthScale =
+          0.78 + 0.22 * Math.sin(progress * Math.PI) + centerEnvelope * 0.16 * centerOscillation;
+        const floatY = Math.sin(t * 1.4) * 3.5 + centerEnvelope * centerOscillation * 9;
+        const rotScaleX = Math.cos(t * 0.9) * 0.14 + 0.92 + centerEnvelope * centerOscillation * 0.06;
+
+        ctx.save();
+        ctx.translate(cx, cy + floatY);
+        ctx.scale(depthScale, depthScale);
+        ctx.translate(-cx, -(cy + floatY));
+
+        const halo = ctx.createRadialGradient(cx, cy, 8, cx, cy, 118);
+        halo.addColorStop(0, "{'rgba(34, 197, 94, 0.25)' if is_dark else 'rgba(34, 197, 94, 0.14)'}");
+        halo.addColorStop(1, "rgba(34, 197, 94, 0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(cx - 118, cy - 118, 236, 236);
 
         ctx.save();
         ctx.translate(cx, cy + floatY);
         ctx.rotate(-0.34);
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.58)";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(0, 0, 90, 32, 0, 0, Math.PI * 2);
@@ -315,7 +432,7 @@ def render_home_moving_logo(is_dark: bool) -> None:
         const d1x = Math.cos(a1) * 90;
         const d1y = Math.sin(a1) * 32;
         ctx.fillStyle = "#38bdf8";
-        ctx.shadowColor = "#38bdf8";
+        ctx.shadowColor = "#0ea5e9";
         ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.arc(d1x, d1y, 4.8, 0, Math.PI * 2);
@@ -324,41 +441,41 @@ def render_home_moving_logo(is_dark: bool) -> None:
 
         ctx.save();
         const metalGrad = ctx.createLinearGradient(cx - 52, cy - 64, cx + 52, cy + 68);
-        metalGrad.addColorStop(0, "#cbd5e1");
-        metalGrad.addColorStop(0.5, "#475569");
-        metalGrad.addColorStop(1, "#1e293b");
+        metalGrad.addColorStop(0, "#bbf7d0");
+        metalGrad.addColorStop(0.5, "#166534");
+        metalGrad.addColorStop(1, "#052e16");
         shieldPath(rotScaleX, 1, floatY);
         ctx.fillStyle = metalGrad;
-        ctx.shadowColor = "rgba(56, 189, 248, 0.35)";
+        ctx.shadowColor = "rgba(34, 197, 94, 0.48)";
         ctx.shadowBlur = 16;
         ctx.fill();
         ctx.lineWidth = 2.2;
-        ctx.strokeStyle = "#94a3b8";
+        ctx.strokeStyle = "#4ade80";
         ctx.stroke();
         ctx.restore();
 
         ctx.save();
         const glassGrad = ctx.createLinearGradient(cx - 38, cy - 48, cx + 38, cy + 52);
-        glassGrad.addColorStop(0, "rgba(56, 189, 248, 0.45)");
-        glassGrad.addColorStop(0.6, "rgba(124, 58, 237, 0.38)");
-        glassGrad.addColorStop(1, "rgba(192, 132, 252, 0.45)");
+        glassGrad.addColorStop(0, "rgba(74, 222, 128, 0.45)");
+        glassGrad.addColorStop(0.6, "rgba(34, 197, 94, 0.38)");
+        glassGrad.addColorStop(1, "rgba(56, 189, 248, 0.42)");
         shieldPath(rotScaleX * 0.78, 0.78, floatY + 2);
         ctx.fillStyle = glassGrad;
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = "#7dd3fc";
+        ctx.strokeStyle = "#86efac";
         ctx.stroke();
         ctx.restore();
 
         ctx.save();
         const arrowGrad = ctx.createLinearGradient(cx - 54, cy + 34, cx + 58, cy - 45);
-        arrowGrad.addColorStop(0, "#38bdf8");
-        arrowGrad.addColorStop(0.6, "#a855f7");
-        arrowGrad.addColorStop(1, "#e0f2fe");
+        arrowGrad.addColorStop(0, "#22c55e");
+        arrowGrad.addColorStop(0.6, "#38bdf8");
+        arrowGrad.addColorStop(1, "#dcfce7");
         ctx.strokeStyle = arrowGrad;
         ctx.lineWidth = 6;
         ctx.lineCap = "round";
-        ctx.shadowColor = "#a855f7";
+        ctx.shadowColor = "#22c55e";
         ctx.shadowBlur = 14;
 
         ctx.beginPath();
@@ -378,7 +495,7 @@ def render_home_moving_logo(is_dark: bool) -> None:
         ctx.save();
         ctx.translate(cx, cy + floatY);
         ctx.rotate(0.38);
-        ctx.strokeStyle = "rgba(192, 132, 252, 0.45)";
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.48)";
         ctx.lineWidth = 1.6;
         ctx.setLineDash([5, 5]);
         ctx.beginPath();
@@ -389,23 +506,24 @@ def render_home_moving_logo(is_dark: bool) -> None:
         const a2 = -t * 1.3 + 1.4;
         const d2x = Math.cos(a2) * 82;
         const d2y = Math.sin(a2) * 26;
-        ctx.fillStyle = "#c084fc";
-        ctx.shadowColor = "#c084fc";
+        ctx.fillStyle = "#38bdf8";
+        ctx.shadowColor = "#0ea5e9";
         ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.arc(d2x, d2y, 4.3, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
+        ctx.restore();
         requestAnimationFrame(frame);
       }}
-      frame();
+      frame(0);
     }})();
     </script>
     """
     st.iframe(
         widget_html,
-        height=236,
+        height=188,
         alt="Retention Studio moving 3D shield and retention arrow emblem",
     )
 
@@ -419,9 +537,10 @@ is_dark = st.session_state.theme_mode == "Dark"
 render_3d_interactive_background(is_dark)
 
 text_primary = "#f8fafc" if is_dark else "#0f172a"
-text_muted = "#94a3b8" if is_dark else "#475569"
-card_bg = "rgba(15, 23, 42, 0.72)" if is_dark else "rgba(255, 255, 255, 0.82)"
-card_border = "rgba(148, 163, 184, 0.22)" if is_dark else "rgba(15, 23, 42, 0.14)"
+text_muted = "#86a994" if is_dark else "#475569"
+hero_title_color = "#4ade80" if is_dark else "#0f172a"
+card_bg = "rgba(2, 18, 10, 0.82)" if is_dark else "rgba(255, 255, 255, 0.82)"
+card_border = "rgba(34, 197, 94, 0.30)" if is_dark else "rgba(15, 23, 42, 0.14)"
 
 st.markdown(
     f"""
@@ -432,6 +551,7 @@ st.markdown(
         .stDeployButton,
         .stAppDeployButton,
         [data-testid="stMainMenu"],
+        [data-testid="stToolbar"],
         #MainMenu {{
             display: none !important;
             visibility: hidden !important;
@@ -455,25 +575,57 @@ st.markdown(
             border-radius: 18px;
             padding: 26px 30px;
             margin-bottom: 18px;
-            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
+            box-shadow: 0 0 28px rgba(34, 197, 94, 0.10), 0 14px 36px rgba(0, 0, 0, 0.24);
         }}
         .hero-title {{
             font-size: 2.05rem;
             font-weight: 800;
             line-height: 1.15;
             margin: 0 0 8px 0;
-            color: {text_primary};
+            color: {hero_title_color};
         }}
         .hero-sub {{
             color: {text_muted};
             font-size: 1.0rem;
             margin: 0;
         }}
+        .st-key-single_customer_form_shell {{
+            background: {card_bg};
+            border: 1px solid {card_border};
+            border-radius: 14px;
+            padding: 16px 18px 8px;
+            box-shadow: inset 0 0 24px rgba(34, 197, 94, 0.05), 0 0 22px rgba(34, 197, 94, 0.07);
+        }}
+        .st-key-single_customer_form_shell h4 {{
+            color: {hero_title_color};
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            letter-spacing: 0.025em;
+            border-bottom: 1px solid rgba(34, 197, 94, 0.22);
+            padding-bottom: 0.4rem;
+        }}
+        .form-system-tag {{
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            margin-bottom: 0.4rem;
+            color: #86efac;
+            font: 600 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+        }}
+        .form-system-tag::before {{
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #4ade80;
+            box-shadow: 0 0 10px rgba(74, 222, 128, 0.75);
+        }}
         .highlight-box {{
             background: {card_bg};
             backdrop-filter: blur(10px);
             border: 1px solid {card_border};
-            border-left: 4px solid #38bdf8;
+            border-left: 4px solid #22c55e;
             border-radius: 14px;
             padding: 16px 18px;
             height: 100%;
@@ -503,11 +655,12 @@ st.markdown(
             color: {text_primary};
         }}
         div.stButton > button[kind="primary"] {{
-            background: linear-gradient(135deg, #0284c7 0%, #7c3aed 100%);
+            background: linear-gradient(135deg, #047857 0%, #16a34a 100%);
             color: #ffffff;
             border: none;
             border-radius: 10px;
             font-weight: 600;
+            box-shadow: 0 0 16px rgba(34, 197, 94, 0.22);
         }}
         div.stButton > button {{
             border-radius: 10px;
@@ -818,7 +971,12 @@ elif page == "Single Customer":
     st.title("👤 Single Customer Churn & Retention Analysis")
     st.caption("Complete the customer profile and model tier to inspect churn risk, CLV, and retention economics.")
 
-    with st.form("single_customer_form"):
+    single_customer_form_shell = st.container(key="single_customer_form_shell")
+    single_customer_form_shell.markdown(
+        '<div class="form-system-tag">CUSTOMER PROFILE / INPUT TERMINAL</div>',
+        unsafe_allow_html=True,
+    )
+    with single_customer_form_shell.form("single_customer_form"):
         top_a, top_b = st.columns(2)
         with top_a:
             customer_id = st.text_input("Customer ID", value="CUST-1042")
